@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="generator.css" />
+  <title>Protenix Screening JSON Generator</title>
+</head>
+<body>
+  <header class="app-header">
+    <div class="logo">PX</div>
+    <div>
+      <h1>Protenix Screening JSON Generator</h1>
+      <p class="subtitle">Pair fixed protein chains with CSV targets, then download or queue the jobs</p>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>1 · Fixed partner chains</h2>
+      <p class="hint">The receptor or other partner present in every prediction. Each fixed-chain set is paired with every target row.</p>
+      <div id="chains"></div>
+      <button id="addChain" class="btn ghost">+ Add chain</button>
+    </section>
+
+    <section class="card">
+      <h2>2 · Targets CSV</h2>
+      <p class="hint">Choose a CSV containing target names and amino-acid sequences. Empty sequence rows are skipped.</p>
+      <div class="field">
+        <label for="csvFile">CSV file</label>
+        <input id="csvFile" type="file" accept=".csv,text/csv" />
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label for="nameCol">Name column</label>
+          <input id="nameCol" type="text" placeholder="e.g. Name" list="csvCols" />
+        </div>
+        <div class="field">
+          <label for="seqCol">Sequence column</label>
+          <input id="seqCol" type="text" placeholder="e.g. Sequence" list="csvCols" />
+        </div>
+      </div>
+      <datalist id="csvCols"></datalist>
+      <p id="csvInfo" class="csv-info"></p>
+    </section>
+
+    <section class="card">
+      <h2>3 · Output</h2>
+      <div class="grid2">
+        <div class="field">
+          <label for="baseName">Base file name</label>
+          <input id="baseName" type="text" value="protenix_predictions" />
+        </div>
+        <div class="field">
+          <label for="chunkSize">Jobs per downloaded file</label>
+          <input id="chunkSize" type="number" min="1" value="100" />
+        </div>
+      </div>
+      <label class="check">
+        <input id="targetFirst" type="checkbox" checked />
+        Put each CSV target first in the Protenix sequence list
+      </label>
+      <div class="actions">
+        <button id="generate" class="btn primary">Generate</button>
+        <button id="queueJobs" class="btn" disabled>Add to extension queue</button>
+        <button id="downloadSplit" class="btn" disabled>Download split files</button>
+        <button id="downloadSingle" class="btn" disabled>Download one file</button>
+        <button id="copyAll" class="btn ghost" disabled>Copy all JSON</button>
+      </div>
+      <p id="status" class="status info">Add at least one fixed chain and a CSV, then click Generate.</p>
+    </section>
+
+    <section class="card">
+      <h2>Preview</h2>
+      <p class="hint">The first downloaded file is shown below. Each object follows the Protenix inference JSON structure.</p>
+      <textarea id="preview" readonly spellcheck="false" placeholder="Generated JSON will appear here…"></textarea>
+    </section>
+  </main>
+
+  <script src="generator.js"></script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+# Local environment and secret files
+.env
+.env.*
+*.env
+*.env.*
+!.env.example
+!.env.sample
+.envrc
+.netrc
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+credentials.json
+secrets.json
+
+# Dependencies, caches, logs, and test output
+node_modules/
+.cache/
+coverage/
+test-results/
+playwright-report/
+*.log
+
+# Browser-extension build and signing artifacts
+dist/
+build/
+*.crx
+*.zip
+
+# Editor and operating-system metadata
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*~

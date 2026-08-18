@@ -1,0 +1,200 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Protenix fixture</title>
+  <style>
+    body { font-family: system-ui, sans-serif; padding: 24px; }
+    button, .arco-select, a { display: inline-block; margin: 8px; padding: 8px 12px; }
+    .arco-select { border: 1px solid #999; min-width: 320px; cursor: pointer; }
+    .arco-select-popup { position: fixed; top: 80px; left: 24px; background: white; border: 1px solid #777; z-index: 10; }
+    .arco-select-option { display: block; padding: 8px; cursor: pointer; }
+    .arco-modal-wrapper { position: fixed; inset: 0; background: rgba(0,0,0,.2); z-index: 20; }
+    .arco-modal { width: 320px; margin: 120px auto; padding: 18px; background: white; }
+    .hidden { display: none; }
+    iframe.fixture-hidden { display: none; }
+  </style>
+</head>
+<body>
+  <h1>Capture-derived Protenix fixture</h1>
+  <div id="app"></div>
+  <p id="fixtureStatus">starting</p>
+
+  <script>
+    (() => {
+      const KEY = 'pxAutomationState';
+      const changes = [];
+      const messages = [];
+      window.chrome = window.chrome || {};
+      chrome.storage = {
+        local: {
+          async get(key) {
+            const value = JSON.parse(localStorage.getItem(key) || 'null');
+            return value ? { [key]: value } : {};
+          },
+          async set(values) {
+            for (const [key, value] of Object.entries(values)) {
+              const oldValue = JSON.parse(localStorage.getItem(key) || 'null');
+              localStorage.setItem(key, JSON.stringify(value));
+              changes.forEach((listener) => listener({ [key]: { oldValue, newValue: value } }, 'local'));
+            }
+          }
+        },
+        onChanged: { addListener(listener) { changes.push(listener); } }
+      };
+      chrome.runtime = {
+        onMessage: { addListener(listener) { messages.push(listener); } }
+      };
+      window.fixtureMessage = (message) => messages.forEach((listener) => listener(message, {}, () => {}));
+
+      const mode = new URLSearchParams(location.search).get('mode') || 'queue';
+      const baseState = {
+        version: 2,
+        queue: [],
+        running: false,
+        paused: false,
+        currentId: null,
+        queueCursor: 0,
+        submitUrl: `${location.origin}/model/prediction/add`,
+        downloadedKeys: [],
+        note: '',
+        settings: {
+          modelName: 'protenix_base_default_v1.0.0',
+          msa: 'unchanged',
+          template: 'unchanged',
+          delayMs: 300,
+          outcomeTimeoutMs: 10000
+        }
+      };
+
+      if (mode === 'download') {
+        localStorage.setItem(KEY, JSON.stringify(baseState));
+      } else if (!localStorage.getItem(KEY)) {
+        baseState.running = true;
+        baseState.queue = [1, 2].map((number) => ({
+          id: `job-${number}`,
+          name: `fixture_job_${number}`,
+          fileName: `fixture_job_${number}.json`,
+          json: JSON.stringify([{ name: `fixture_job_${number}`, sequences: [{ proteinChain: { sequence: 'ACDE', count: 1 } }] }]),
+          status: 'pending',
+          attempts: 0
+        }));
+        localStorage.setItem(KEY, JSON.stringify(baseState));
+      }
+
+      function renderAdd() {
+        document.querySelector('#app').innerHTML = `
+          <div class="arco-form-item">
+            <label><span>Name</span></label>
+            <input id="name_input" value="fixture_default_name">
+          </div>
+          <div class="arco-form-item">
+            <label><span>Model</span></label>
+            <div id="model_name_input" class="arco-select arco-select-single" role="combobox" aria-controls="model-popup">
+              <span class="arco-select-view-value">protenix_base_20250630_v1.0.0</span>
+            </div>
+            <div id="model-popup" class="arco-select-popup hidden">
+              <div class="arco-select-option" role="option"><span class="arco-select-option-content">protenix_base_default_v1.0.0</span></div>
+              <div class="arco-select-option" role="option"><span class="arco-select-option-content">protenix_base_20250630_v1.0.0</span></div>
+            </div>
+          </div>
+          <div class="arco-form-item">
+            <label><span>Use msa</span></label>
+            <label class="arco-radio-button"><input type="radio" name="msa" value="true" checked> true</label>
+            <label class="arco-radio-button"><input type="radio" name="msa" value="false"> false</label>
+          </div>
+          <div class="arco-form-item">
+            <label><span>Use template</span></label>
+            <label class="arco-radio-button"><input type="radio" name="template" value="true" checked> true</label>
+            <label class="arco-radio-button"><input type="radio" name="template" value="false"> false</label>
+          </div>
+          <div id="uploadField" class="arco-form-item">
+            <label><span>Upload</span></label>
+            <div class="arco-radio-group arco-radio-group-type-button">
+              <label class="arco-radio-button"><input type="radio" name="uploadMode" value="cif_file" checked> cif file</label>
+              <label class="arco-radio-button"><input type="radio" name="uploadMode" value="pdb_file"> pdb file</label>
+              <label class="arco-radio-button"><input type="radio" name="uploadMode" value="pdb_id"> pdb id</label>
+              <label class="arco-radio-button"><input type="radio" name="uploadMode" value="json"> json</label>
+            </div>
+            <div id="uploadControl"></div>
+          </div>
+          <button id="mainSubmit" class="arco-btn arco-btn-primary arco-btn-shape-round"><span>Submit</span></button>
+          <div id="modal" class="arco-modal-wrapper hidden"><div class="arco-modal" role="dialog"><div class="arco-modal-header"><p id="modalText" class="arco-modal-title"></p></div><div class="arco-modal-content"><div class="cf-turnstile"><iframe class="fixture-hidden"></iframe><input name="cf-turnstile-response" value="fixture-completed-turnstile-token-123456789"></div></div><div class="arco-modal-footer"><button>Cancel</button><button class="arco-btn arco-btn-primary">OK</button></div></div></div>
+        `;
+        let imported = false;
+        let modalAction = '';
+        const popup = document.querySelector('#model-popup');
+        document.querySelector('#model_name_input').onclick = () => popup.classList.remove('hidden');
+        document.querySelectorAll('.arco-select-option').forEach((option) => {
+          option.onclick = () => {
+            document.querySelector('.arco-select-view-value').textContent = option.textContent.trim();
+            popup.classList.add('hidden');
+          };
+        });
+        const showUpload = () => {
+          const mode = document.querySelector('input[name="uploadMode"]:checked')?.value;
+          document.querySelector('#uploadControl').innerHTML = mode === 'json'
+            ? '<div class="arco-upload"><input id="jsonInput" type="file" style="display:none"><button class="arco-btn arco-btn-primary"><span>Click to upload</span></button></div>'
+            : '<div class="arco-upload"><input type="file" style="display:none"><button class="arco-btn arco-btn-primary"><span>Click to upload</span></button></div>';
+          const fileInput = document.querySelector('#uploadControl input[type="file"]');
+          fileInput.onchange = async () => {
+            if (mode !== 'json') return;
+            const parsed = JSON.parse(await fileInput.files[0].text());
+            document.querySelector('#name_input').value = parsed[0].name;
+            imported = true;
+            document.querySelector('#fixtureStatus').textContent = 'JSON parsed by Protenix hook';
+          };
+        };
+        document.querySelectorAll('input[name="uploadMode"]').forEach((radio) => {
+          radio.onchange = showUpload;
+        });
+        showUpload();
+        const showModal = (text, action) => {
+          modalAction = action;
+          document.querySelector('#modalText').textContent = text;
+          document.querySelector('#modal').classList.remove('hidden');
+        };
+        document.querySelector('#mainSubmit').onclick = () => {
+          if (imported) showModal('Submit the task', 'confirm');
+        };
+        document.querySelector('#modal button.arco-btn-primary').onclick = () => {
+          document.querySelector('#modal').classList.add('hidden');
+          if (modalAction === 'confirm') {
+            document.querySelector('#fixtureStatus').textContent = 'Server request sent';
+            setTimeout(() => showModal('Submitted successfully', 'success'), 300);
+          } else if (modalAction === 'success') {
+            document.querySelector('#fixtureStatus').textContent = 'Submitted successfully closed';
+          }
+        };
+      }
+
+      function renderHistory() {
+        const links = Array.from({ length: 5 }, (_, index) =>
+          `<a class="arco-link arco-link-hoverless" href="https://downloads.example.test/result_${index + 1}.tar.gz?signature=test">download</a>`
+        ).join('');
+        document.querySelector('#app').innerHTML = `<h2>Prediction History</h2>${links}`;
+        let clicks = 0;
+        document.querySelectorAll('a').forEach((link) => {
+          link.onclick = (event) => {
+            event.preventDefault();
+            clicks += 1;
+            document.querySelector('#fixtureStatus').textContent = `download clicks: ${clicks}`;
+          };
+        });
+      }
+
+      if (mode === 'download') {
+        history.replaceState({}, '', `/model/prediction/history?mode=download`);
+        renderHistory();
+        setTimeout(() => fixtureMessage({ type: 'PX_DOWNLOAD', desiredDownloads: 3, delayMs: 250 }), 700);
+      } else if (location.pathname === '/model/prediction/history') {
+        renderHistory();
+      } else {
+        history.replaceState({}, '', '/model/prediction/add');
+        renderAdd();
+      }
+    })();
+  </script>
+  <script src="/content.js"></script>
+</body>
+</html>

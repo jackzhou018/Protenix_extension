@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="popup.css" />
+  <title>Protenix Automation</title>
+</head>
+<body>
+  <header class="app-header">
+    <div class="logo">PX</div>
+    <div>
+      <h1>Protenix Automation</h1>
+      <p class="subtitle">Queue JSON jobs and submit them safely</p>
+    </div>
+  </header>
+
+  <section class="card">
+    <h2>1 · Add prediction jobs</h2>
+    <p class="hint">Choose one or more Protenix JSON files. Arrays are split into individual jobs so progress can resume after navigation or a bot check.</p>
+    <input id="jsonFiles" type="file" accept=".json,application/json" multiple />
+    <div class="actions compact">
+      <button id="addFiles" class="btn">Add to queue</button>
+      <button id="clearQueue" class="btn danger-outline">Clear queue</button>
+    </div>
+    <p id="queueSummary" class="queue-summary">Queue is empty.</p>
+    <div class="queue-navigation">
+      <div id="queuePosition" class="queue-position">No pending JSON selected.</div>
+      <div class="actions compact">
+        <button id="previousJson" class="btn">← Previous JSON</button>
+        <button id="nextJson" class="btn">Next JSON →</button>
+      </div>
+      <p class="hint nav-hint">This chooses the next pending JSON. A job already being submitted is never repeated or undone.</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>2 · Submission settings</h2>
+    <div class="field">
+      <label for="modelName">Model</label>
+      <select id="modelName">
+        <option value="">Keep the page selection</option>
+        <option value="protenix-v2">protenix-v2</option>
+        <option value="protenix_base_default_v1.0.0" selected>protenix_base_default_v1.0.0 · AF3 cutoff</option>
+        <option value="protenix_base_20250630_v1.0.0">protenix_base_20250630_v1.0.0 · practical</option>
+        <option value="protenix_base_default_v0.5.0">protenix_base_default_v0.5.0</option>
+        <option value="protenix_base_constraint_v0.5.0">protenix_base_constraint_v0.5.0</option>
+        <option value="protenix_mini_esm_v0.5.0">protenix_mini_esm_v0.5.0</option>
+        <option value="protenix_mini_ism_v0.5.0">protenix_mini_ism_v0.5.0</option>
+        <option value="protenix_mini_default_v0.5.0">protenix_mini_default_v0.5.0</option>
+        <option value="protenix_tiny_default_v0.5.0">protenix_tiny_default_v0.5.0</option>
+      </select>
+    </div>
+    <div class="grid2">
+      <div class="field">
+        <label for="msaSetting">MSA</label>
+        <select id="msaSetting">
+          <option value="unchanged" selected>Keep page setting</option>
+          <option value="enable">Enable</option>
+          <option value="disable">Disable</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="templateSetting">Template</label>
+        <select id="templateSetting">
+          <option value="unchanged" selected>Keep page setting</option>
+          <option value="enable">Enable</option>
+          <option value="disable">Disable</option>
+        </select>
+      </div>
+    </div>
+    <details class="advanced">
+      <summary>Advanced timing</summary>
+      <div class="field inline-field">
+        <label for="jobDelay">Delay between jobs (ms)</label>
+        <input id="jobDelay" type="number" min="1000" step="500" value="3000" />
+      </div>
+      <div class="field inline-field">
+        <label for="outcomeTimeout">Result timeout (seconds)</label>
+        <input id="outcomeTimeout" type="number" min="30" step="10" value="180" />
+      </div>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>3 · Run the queue</h2>
+    <p class="hint">Open the Protenix submission page first. The extension fills one JSON job, applies the settings above, presses Submit, and waits for the result before continuing.</p>
+    <div class="actions">
+      <button id="startQueue" class="btn primary">Start queue</button>
+      <button id="resumeQueue" class="btn">Resume</button>
+      <button id="stopQueue" class="btn danger-outline">Stop</button>
+    </div>
+    <details class="advanced manual-actions">
+      <summary>Resolve an unclear submission</summary>
+      <p class="hint">Use these only after checking the Protenix page yourself.</p>
+      <div class="actions compact">
+        <button id="markSubmitted" class="btn">Mark submitted + next</button>
+        <button id="retryCurrent" class="btn">Retry current JSON</button>
+        <button id="skipCurrent" class="btn danger-outline">Skip current</button>
+      </div>
+    </details>
+  </section>
+
+  <section class="card generator-card">
+    <h2>Download completed predictions</h2>
+    <p class="hint">Open Protenix prediction history, then download a counted number of available <code>.tar.gz</code> results.</p>
+    <div class="grid2">
+      <div class="field">
+        <label for="downloadCount">How many files</label>
+        <input id="downloadCount" type="number" min="1" value="10" />
+      </div>
+      <div class="field">
+        <label for="downloadDelay">Delay (ms)</label>
+        <input id="downloadDelay" type="number" min="250" step="250" value="750" />
+      </div>
+    </div>
+    <button id="downloadPredictions" class="btn primary">Download files</button>
+  </section>
+
+  <section class="card generator-card">
+    <h2>Generate screening JSON</h2>
+    <p class="hint">Build Protenix peptide/protein screening jobs from a fixed partner and a CSV of targets.</p>
+    <button id="openGenerator" class="btn">Open JSON generator</button>
+  </section>
+
+  <div id="status" class="status info">Open the Protenix submission page, add JSON jobs, then start the queue.</div>
+  <footer class="app-footer">Cloudflare checks are detected and awaited; the extension never attempts to solve or bypass them.</footer>
+
+  <script src="popup.js"></script>
+</body>
+</html>
